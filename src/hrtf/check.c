@@ -125,10 +125,23 @@ MYSOFA_EXPORT int mysofa_check(struct MYSOFA_HRTF *hrtf) {
     return MYSOFA_ONLY_EMITTER_WITH_ECI_SUPPORTED; // LCOV_EXCL_LINE
 
   if (hrtf->DataDelay.values) {
-    if (!verifyAttribute(hrtf->DataDelay.attributes, "DIMENSION_LIST", "I,R") &&
-        !verifyAttribute(hrtf->DataDelay.attributes, "DIMENSION_LIST", "M,R"))
+    if (verifyAttribute(hrtf->DataDelay.attributes, "DIMENSION_LIST",
+                        "I,R")) {
+      if (hrtf->DataDelay.elements != hrtf->R)
+        return MYSOFA_INVALID_DIMENSIONS;
+    } else if (verifyAttribute(hrtf->DataDelay.attributes,
+                               "DIMENSION_LIST", "M,R")) {
+      if (hrtf->DataDelay.elements != hrtf->M * hrtf->R)
+        return MYSOFA_INVALID_DIMENSIONS;
+    } else {
       return MYSOFA_ONLY_DELAYS_WITH_IR_OR_MR_SUPPORTED; // LCOV_EXCL_LINE
+    }
   }
+
+  /* the impulse data must cover every measurement, receiver and sample */
+  if (!hrtf->DataIR.values || hrtf->N == 0 ||
+      hrtf->DataIR.elements != hrtf->M * hrtf->R * hrtf->N)
+    return MYSOFA_INVALID_DIMENSIONS;
   /* TODO: Support different sampling rate per measurement, support default
    sampling rate of 48000 However, so far, I have not seen any sofa files with
    a format other then I */

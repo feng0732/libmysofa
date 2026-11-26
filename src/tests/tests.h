@@ -31,6 +31,12 @@ void test_loudness();
 
 void test_minphase();
 
+void test_trim_shared_delay();
+void test_trim_permeasurement_delay();
+void test_trim_nochange();
+void test_trim_failures_keep_data();
+void test_query_order_independence();
+
 void test_cache();
 
 void test_easy();

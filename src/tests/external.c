@@ -34,6 +34,16 @@ int main() {
       (NULL == CU_add_test(pSuite, "test of mysofa_resample", test_resample)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_loudness", test_loudness)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_minphase", test_minphase)) ||
+      (NULL == CU_add_test(pSuite, "test of trim with shared delay",
+                           test_trim_shared_delay)) ||
+      (NULL == CU_add_test(pSuite, "test of trim with per-measurement delay",
+                           test_trim_permeasurement_delay)) ||
+      (NULL == CU_add_test(pSuite, "test of trim without change",
+                           test_trim_nochange)) ||
+      (NULL == CU_add_test(pSuite, "test of trim failures keep data usable",
+                           test_trim_failures_keep_data)) ||
+      (NULL == CU_add_test(pSuite, "test of query order independence",
+                           test_query_order_independence)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_cache", test_cache)) ||
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_easy open", test_easy_open)) ||

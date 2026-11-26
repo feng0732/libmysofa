@@ -174,6 +174,7 @@ if(BUILD_TESTS)
     tests/resample.c
     tests/loudness.c
     tests/minphase.c
+    tests/trim.c
     tests/easy.c
     tests/cache.c
     tests/json.c

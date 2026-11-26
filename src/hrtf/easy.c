@@ -5,7 +5,6 @@
  *      Author: hoene
  */
 
-#include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -77,7 +76,11 @@ static struct MYSOFA_EASY *easy_processing(struct MYSOFA_HRTF *hrtf,
   *filterlength = easy->hrtf->N;
 
   easy->fir = (float *)malloc(easy->hrtf->N * easy->hrtf->R * sizeof(float));
-  assert(easy->fir);
+  if (!easy->fir) {
+    *err = MYSOFA_NO_MEMORY;
+    mysofa_close(easy);
+    return NULL;
+  }
 
   return easy;
 }
@@ -165,10 +168,21 @@ MYSOFA_EXPORT void mysofa_getfilter_short(struct MYSOFA_EASY *easy, float x,
   c[1] = y;
   c[2] = z;
   nearest = mysofa_lookup(easy->lookup, c);
-  assert(nearest >= 0);
+  if (nearest < 0) {
+    *delayLeft = *delayRight = 0;
+    memset(IRleft, 0, easy->hrtf->N * sizeof(short));
+    memset(IRright, 0, easy->hrtf->N * sizeof(short));
+    return;
+  }
   neighbors = mysofa_neighborhood(easy->neighborhood, nearest);
 
-  mysofa_interpolate(easy->hrtf, c, nearest, neighbors, easy->fir, delays);
+  if (mysofa_interpolate(easy->hrtf, c, nearest, neighbors, easy->fir,
+                         delays) == NULL) {
+    *delayLeft = *delayRight = 0;
+    memset(IRleft, 0, easy->hrtf->N * sizeof(short));
+    memset(IRright, 0, easy->hrtf->N * sizeof(short));
+    return;
+  }
 
   *delayLeft = delays[0] * easy->hrtf->DataSamplingRate.values[0];
   *delayRight = delays[1] * easy->hrtf->DataSamplingRate.values[0];
@@ -196,7 +210,12 @@ MYSOFA_EXPORT void mysofa_getfilter_float_advanced(
   c[1] = y;
   c[2] = z;
   nearest = mysofa_lookup(easy->lookup, c);
-  assert(nearest >= 0);
+  if (nearest < 0) {
+    *delayLeft = *delayRight = 0;
+    memset(IRleft, 0, easy->hrtf->N * sizeof(float));
+    memset(IRright, 0, easy->hrtf->N * sizeof(float));
+    return;
+  }
   neighbors = mysofa_neighborhood(easy->neighborhood, nearest);
 
   // bypass interpolate by forcing current cooordinates to nearest's
@@ -207,6 +226,12 @@ MYSOFA_EXPORT void mysofa_getfilter_float_advanced(
 
   float *res =
       mysofa_interpolate(easy->hrtf, c, nearest, neighbors, easy->fir, delays);
+  if (res == NULL) {
+    *delayLeft = *delayRight = 0;
+    memset(IRleft, 0, easy->hrtf->N * sizeof(float));
+    memset(IRright, 0, easy->hrtf->N * sizeof(float));
+    return;
+  }
 
   *delayLeft = delays[0];
   *delayRight = delays[1];

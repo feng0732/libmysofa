@@ -29,6 +29,7 @@
 #include "kdtree.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -180,12 +181,16 @@ static void kd_nearest_i(struct kdnode *node, const float *pos,
   }
 
   /* Check the distance of the point at the current node, compare it
-   * with our best so far */
+   * with our best so far. On an exact tie keep the node with the smaller
+   * data index so that the nearest-neighbor result does not depend on the
+   * insertion order, i.e. the order of the measurements. */
   dist_sq = 0;
   for (i = 0; i < DIM; i++) {
     dist_sq += SQ(node->pos[i] - pos[i]);
   }
-  if (dist_sq < *result_dist_sq) {
+  if (dist_sq < *result_dist_sq ||
+      (dist_sq == *result_dist_sq &&
+       (int)(intptr_t)node->data < (int)(intptr_t)(*result)->data)) {
     *result = node;
     *result_dist_sq = dist_sq;
   }
