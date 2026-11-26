@@ -34,7 +34,9 @@ void test_loudness() {
 #ifdef VDEBUG
   printf("loudness of MIT_KEMAR_normal_pinna.old.sofa %f\n", factor);
 #endif
-  CU_ASSERT(fequals(factor, 1.116589));
+  /* the reference is the measurement at (azimuth 0, elevation 0), not the
+   * first entry of the spherical table */
+  CU_ASSERT(fequals(factor, 1.001973));
 
   factor = mysofa_loudness(hrtf);
 #ifdef VDEBUG

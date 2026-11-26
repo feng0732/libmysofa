@@ -156,6 +156,61 @@ MYSOFA_EXPORT float *mysofa_interpolate(struct MYSOFA_HRTF *hrtf, float *cordina
                           float *delays);
 
 MYSOFA_EXPORT int mysofa_resample(struct MYSOFA_HRTF *hrtf, float samplerate);
+
+/**
+ * Return the index of the measurement whose source is closest to the
+ * listener's frontal direction.  The result only depends on the source
+ * direction and the ListenerView orientation; it is independent of the
+ * coordinate representation (cartesian/spherical) and of the measured
+ * distance.  Returns -1 if no frontal reference can be determined.
+ */
+MYSOFA_EXPORT int mysofa_loudness_reference(struct MYSOFA_HRTF *hrtf);
+
+/** Alias of mysofa_loudness_reference(). */
+MYSOFA_EXPORT int mysofa_front_index(struct MYSOFA_HRTF *hrtf);
+/** Alias of mysofa_loudness_reference(). */
+MYSOFA_EXPORT int mysofa_find_front(struct MYSOFA_HRTF *hrtf);
+
+/**
+ * Compute the single linear gain that normalizes the frontal measurement
+ * response.  The whole HRTF set (all directions, distances and receivers)
+ * has to be scaled with this same gain so that relative levels and the
+ * binaural image are preserved.  This function only computes the gain and
+ * does not modify the HRTF.
+ */
+MYSOFA_EXPORT float mysofa_loudness_gain(struct MYSOFA_HRTF *hrtf);
+
+/** Alias of mysofa_loudness_gain(): the group-wide common gain. */
+MYSOFA_EXPORT float mysofa_common_gain(struct MYSOFA_HRTF *hrtf);
+/** Alias of mysofa_loudness_gain(). */
+MYSOFA_EXPORT float mysofa_front_gain(struct MYSOFA_HRTF *hrtf);
+/** Alias of mysofa_loudness_gain(). */
+MYSOFA_EXPORT float mysofa_get_common_gain(struct MYSOFA_HRTF *hrtf);
+
+/**
+ * Multiply every impulse response sample (all measurements and both ears)
+ * by the same linear gain.  Returns \p gain.
+ */
+MYSOFA_EXPORT float mysofa_loudness_apply(struct MYSOFA_HRTF *hrtf, float gain);
+/** Alias of mysofa_loudness_apply(). */
+MYSOFA_EXPORT float mysofa_apply_common_gain(struct MYSOFA_HRTF *hrtf,
+                                            float gain);
+
+/**
+ * Determine the common gain from the frontal measurement and apply it to
+ * the whole HRTF.  Returns the applied linear gain.
+ */
+MYSOFA_EXPORT float mysofa_normalize_front(struct MYSOFA_HRTF *hrtf);
+/** Alias of mysofa_normalize_front(). */
+MYSOFA_EXPORT float mysofa_normalize_loudness(struct MYSOFA_HRTF *hrtf);
+/** Alias of mysofa_normalize_front(). */
+MYSOFA_EXPORT float mysofa_normalize(struct MYSOFA_HRTF *hrtf);
+
+/**
+ * Normalize the loudness of a HRTF set using one common gain derived from
+ * the frontal measurement response.  Every measurement and receiver is
+ * scaled by the same factor; returns that factor.
+ */
 MYSOFA_EXPORT float mysofa_loudness(struct MYSOFA_HRTF *hrtf);
 MYSOFA_EXPORT int mysofa_minphase(struct MYSOFA_HRTF *hrtf, float threshold);
 
