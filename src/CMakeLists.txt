@@ -169,6 +169,7 @@ if(BUILD_TESTS)
     tests/check.c
     tests/check_data.c
     tests/lookup.c
+    tests/projection.c
     tests/neighbors.c
     tests/interpolate.c
     tests/resample.c

@@ -27,6 +27,10 @@ int main() {
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_check_data", test_check_data)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_lookup", test_lookup)) ||
+      (NULL == CU_add_test(pSuite, "test of mysofa_lookup projection",
+                           test_lookup_projection)) ||
+      (NULL == CU_add_test(pSuite, "test of mysofa lookup/easy projection",
+                           test_lookup_easy_projection)) ||
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_neighbors", test_neighbors)) ||
       (NULL ==

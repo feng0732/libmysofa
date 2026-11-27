@@ -21,6 +21,10 @@ void test_check_data();
 
 void test_lookup();
 
+void test_lookup_projection();
+
+void test_lookup_easy_projection();
+
 void test_neighbors();
 
 void test_interpolate();
