@@ -22,6 +22,10 @@ void test_check_data();
 void test_lookup();
 
 void test_neighbors();
+void test_neighbor_coordinate_semantics();
+void test_azimuth_response_tracks_direction();
+void test_radial_response_tracks_distance();
+void test_sparse_radial_gap_avoids_back();
 
 void test_interpolate();
 

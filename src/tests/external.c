@@ -29,6 +29,14 @@ int main() {
       (NULL == CU_add_test(pSuite, "test of mysofa_lookup", test_lookup)) ||
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_neighbors", test_neighbors)) ||
+      (NULL == CU_add_test(pSuite, "neighbor coordinates preserve axes",
+                           test_neighbor_coordinate_semantics)) ||
+      (NULL == CU_add_test(pSuite, "azimuth response tracks direction",
+                           test_azimuth_response_tracks_direction)) ||
+      (NULL == CU_add_test(pSuite, "radial response tracks distance",
+                           test_radial_response_tracks_distance)) ||
+      (NULL == CU_add_test(pSuite, "sparse radial gap stays frontal",
+                           test_sparse_radial_gap_avoids_back)) ||
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_interpolate", test_interpolate)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_resample", test_resample)) ||
