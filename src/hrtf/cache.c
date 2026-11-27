@@ -124,7 +124,7 @@ MYSOFA_EXPORT void mysofa_cache_release_all() {
     struct MYSOFA_CACHE_ENTRY *gone = p;
     p = p->next;
     free(gone->filename);
-    free(gone->easy);
+    mysofa_close(gone->easy);
     free(gone);
   }
   cache = NULL;

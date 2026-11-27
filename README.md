@@ -182,6 +182,49 @@ mysofa_cache_release_all();
 ```
 Then, all HRTFs having the same filename and sampling rate are stored only once in memory. If your program is using several threads, you must use appropriate synchronisation mechanisms so only a single thread can access the mysofa_open_cached and mysofa_close_cached functions at a given time.
 
+### Shared query sessions
+
+A spatial audio service often has several playback clients that use the same
+SOFA data source in parallel, but each client keeps its own query session. The
+shared session functions let these clients reuse the expensive processing
+result (parsing, resampling, loudness normalization and construction of the
+spatial index) instead of repeating it once per client:
+
+```c
+struct MYSOFA_EASY *client1 = mysofa_open_shared("file.sofa", 48000, &filter_length, &err);
+struct MYSOFA_EASY *client2 = mysofa_open_shared("file.sofa", 48000, &filter_length, &err);
+...
+mysofa_getfilter_float(client1, x, y, z, leftIR, rightIR, &leftDelay, &rightDelay);
+mysofa_getfilter_float(client2, x, y, z, leftIR, rightIR, &leftDelay, &rightDelay);
+...
+mysofa_close(client1);
+mysofa_close(client2);
+```
+
+The properties of the shared sessions are:
+
+* The processing result is reused for the same data source and the same output
+  sampling rate. Calls with a different sampling rate create an independent
+  result, so the filter lengths, delays and sampling rates of different
+  clients never mix.
+* Each returned handle owns its own binaural scratch buffer. The binaural
+  filter and delay output of one client is therefore independent of the
+  queries of the other clients, and every client keeps its own playback time
+  scale.
+* The handles use the normal query and close functions (`mysofa_getfilter_*`,
+  `mysofa_close`). Querying or closing one handle does not affect the handles
+  that are still open.
+* After the last handle has been closed, the shared resources are released.
+* The shared session functions are thread-safe. Unlike `mysofa_open_cached`,
+  no external locking is required.
+
+There are also variants for non-normalized data and custom neighbour search
+parameters (`mysofa_open_shared_advanced`), as well as in-memory variants
+(`mysofa_open_data_shared`, `mysofa_open_data_shared_advanced`). The in-memory
+variants identify the data source by its content, so the caller does not need
+to keep the buffer alive for the lifetime of the sessions, but re-reading an
+unchanged buffer again will map to the same processing result.
+
 ### Use libmysofa in CMake-based projects
 
 libmysofa can be imported and used as a Cmake target into other projects.

@@ -43,12 +43,15 @@ install(FILES share/default.sofa DESTINATION ${CMAKE_INSTALL_DATADIR}/libmysofa)
 install(FILES share/MIT_KEMAR_normal_pinna.sofa
         DESTINATION ${CMAKE_INSTALL_DATADIR}/libmysofa)
 
+if(BUILD_TESTS)
+  # Must be enabled before add_subdirectory(src) so that the tests registered
+  # in src/CMakeLists.txt (external, internal, multithread, ...) are picked up.
+  enable_testing()
+endif()
+
 add_subdirectory(src)
 
 if(BUILD_TESTS)
-
-  enable_testing()
-
 
   add_test(NAME GeneralFIR-E COMMAND src/mysofa2json -o tmp.json
            ${PROJECT_SOURCE_DIR}/tests/testfile.sofa)

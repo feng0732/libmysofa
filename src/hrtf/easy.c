@@ -13,26 +13,32 @@
 
 #include "mysofa.h"
 #include "mysofa_export.h"
+#include "shared.h"
 
+/*
+ * Build a standalone client handle on a freshly loaded HRTF that owns all of
+ * its resources.  This keeps the behaviour of the classic mysofa_open()
+ * functions unchanged: the handle is fully independent and does not take part
+ * in the shared session registry.
+ */
 static struct MYSOFA_EASY *easy_processing(struct MYSOFA_HRTF *hrtf,
                                            float samplerate, int *filterlength,
                                            int *err, bool applyNorm,
                                            float neighbor_angle_step,
                                            float neighbor_radius_step) {
+  struct MYSOFA_EASY *easy;
+
   if (!hrtf)
     return NULL;
 
-  struct MYSOFA_EASY *easy =
-      (struct MYSOFA_EASY *)malloc(sizeof(struct MYSOFA_EASY));
-
+  easy = (struct MYSOFA_EASY *)malloc(sizeof(struct MYSOFA_EASY));
   if (!easy) {
     *err = MYSOFA_NO_MEMORY;
     mysofa_free(hrtf);
     return NULL;
   }
 
-  // set all values of struct to their default "0" (to avoid freeing unallocated
-  // values in mysofa_free)
+  /* zero the struct to avoid freeing unallocated values in mysofa_close */
   *easy = (struct MYSOFA_EASY){0};
   easy->hrtf = hrtf;
 
@@ -48,13 +54,8 @@ static struct MYSOFA_EASY *easy_processing(struct MYSOFA_HRTF *hrtf,
     return NULL;
   }
 
-  if (applyNorm) {
+  if (applyNorm)
     mysofa_loudness(easy->hrtf);
-  }
-
-  /* does not sound well:
-   mysofa_minphase(easy->hrtf,0.01);
-   */
 
   mysofa_tocartesian(easy->hrtf);
 
@@ -130,6 +131,90 @@ MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_advanced(
   return easy_processing(mysofa_load_data(data, size, err), samplerate,
                          filterlength, err, norm, neighbor_angle_step,
                          neighbor_radius_step);
+}
+
+static struct MYSOFA_EASY *open_shared(struct MYSOFA_SHARED *shared,
+                                       int *filterlength, int *err) {
+  struct MYSOFA_EASY *easy;
+
+  if (!shared)
+    return NULL;
+
+  easy = mysofa_easy_from_shared(shared, filterlength, err);
+  /*
+   * The open function owns the reference returned by the shared registry;
+   * the handle took its own reference, so release ours again.  If the handle
+   * could not be created, this also releases the last reference and frees the
+   * shared result if nobody else uses it.
+   */
+  mysofa_shared_unref(shared);
+  return easy;
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_shared(const char *filename,
+                                                     float samplerate,
+                                                     int *filterlength,
+                                                     int *err) {
+  return open_shared(mysofa_shared_ref_file(
+                         filename, samplerate, filterlength, err, true,
+                         MYSOFA_DEFAULT_NEIGH_STEP_ANGLE,
+                         MYSOFA_DEFAULT_NEIGH_STEP_RADIUS),
+                     filterlength, err);
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_shared_advanced(
+    const char *filename, float samplerate, int *filterlength, int *err,
+    bool norm, float neighbor_angle_step, float neighbor_radius_step) {
+  return open_shared(mysofa_shared_ref_file(filename, samplerate, filterlength,
+                                            err, norm, neighbor_angle_step,
+                                            neighbor_radius_step),
+                     filterlength, err);
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_shared(
+    const char *data, long size, float samplerate, int *filterlength,
+    int *err) {
+  return open_shared(mysofa_shared_ref_data(
+                         data, (size_t)size, samplerate, filterlength, err,
+                         true, MYSOFA_DEFAULT_NEIGH_STEP_ANGLE,
+                         MYSOFA_DEFAULT_NEIGH_STEP_RADIUS),
+                     filterlength, err);
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_shared_advanced(
+    const char *data, long size, float samplerate, int *filterlength, int *err,
+    bool norm, float neighbor_angle_step, float neighbor_radius_step) {
+  return open_shared(mysofa_shared_ref_data(data, (size_t)size, samplerate,
+                                            filterlength, err, norm,
+                                            neighbor_angle_step,
+                                            neighbor_radius_step),
+                     filterlength, err);
+}
+
+MYSOFA_EXPORT int mysofa_shared_sessions(void) {
+  return (int)mysofa_shared_count();
+}
+
+MYSOFA_EXPORT int mysofa_shared_session_count(void) {
+  return (int)mysofa_shared_count();
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_session(const char *filename,
+                                                      float samplerate,
+                                                      int *filterlength,
+                                                      int *err) {
+  return mysofa_open_shared(filename, samplerate, filterlength, err);
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_shared_session(
+    const char *filename, float samplerate, int *filterlength, int *err) {
+  return mysofa_open_shared(filename, samplerate, filterlength, err);
+}
+
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_session(
+    const char *data, long size, float samplerate, int *filterlength,
+    int *err) {
+  return mysofa_open_data_shared(data, size, samplerate, filterlength, err);
 }
 
 MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_cached(const char *filename,
@@ -239,12 +324,21 @@ MYSOFA_EXPORT void mysofa_close(struct MYSOFA_EASY *easy) {
   if (easy) {
     if (easy->fir)
       free(easy->fir);
-    if (easy->neighborhood)
-      mysofa_neighborhood_free(easy->neighborhood);
-    if (easy->lookup)
-      mysofa_lookup_free(easy->lookup);
-    if (easy->hrtf)
-      mysofa_free(easy->hrtf);
+    if (easy->shared) {
+      /*
+       * Client of a shared query session: hrtf/lookup/neighborhood are
+       * borrowed, so only drop the reference to the shared result.  Other
+       * sessions keep using the processing result.
+       */
+      mysofa_shared_unref(easy->shared);
+    } else {
+      if (easy->neighborhood)
+        mysofa_neighborhood_free(easy->neighborhood);
+      if (easy->lookup)
+        mysofa_lookup_free(easy->lookup);
+      if (easy->hrtf)
+        mysofa_free(easy->hrtf);
+    }
     free(easy);
   }
 }

@@ -168,11 +168,26 @@ MYSOFA_EXPORT void mysofa_cache_release_all(void);
 MYSOFA_EXPORT void mysofa_c2s(float values[3]);
 MYSOFA_EXPORT void mysofa_s2c(float values[3]);
 
+/*
+ * A shared query session bundles the read-only processing result of one SOFA
+ * data source for one output sampling rate: the parsed (and optionally
+ * resampled / normalized) HRTF, the spatial lookup index and the
+ * neighbourhood table.  Its internal layout is private to the library.
+ */
+struct MYSOFA_SHARED;
+
 struct MYSOFA_EASY {
   struct MYSOFA_HRTF *hrtf;
   struct MYSOFA_LOOKUP *lookup;
   struct MYSOFA_NEIGHBORHOOD *neighborhood;
   float *fir;
+  /*
+   * Non-NULL if this handle is a client of a shared query session.  In that
+   * case hrtf/lookup/neighborhood are borrowed from the session and must not
+   * be freed by the handle; only the private fir scratch buffer belongs to
+   * the handle itself.
+   */
+  struct MYSOFA_SHARED *shared;
 };
 
 MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open(const char *filename, float samplerate,
@@ -194,6 +209,55 @@ MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_advanced(
     bool norm, float neighbor_angle_step, float neighbor_radius_step);
 MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_cached(const char *filename, float samplerate,
                                        int *filterlength, int *err);
+
+/*
+ * Shared query sessions.
+ *
+ * Several playback clients may use the same SOFA data source in parallel.
+ * The functions below hand out independent client handles that reuse the
+ * processing result (parsing, resampling, spatial index) instead of loading
+ * and processing the source once per client.  Results are shared only for
+ * the same data source and the same output sampling rate (and the same
+ * processing parameters); different sampling rates stay isolated.
+ *
+ * Each client handle keeps its own binaural scratch buffer, so filter and
+ * delay output of one client is unaffected by queries of other clients.
+ * Closing one handle does not affect handles that are still open.  The shared
+ * resources are released after the last handle has been closed.
+ *
+ * The returned handles use the same query and close functions as handles
+ * created by mysofa_open() (mysofa_getfilter_*, mysofa_close()).
+ */
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_shared(const char *filename,
+                                     float samplerate, int *filterlength,
+                                     int *err);
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_shared_advanced(
+    const char *filename, float samplerate, int *filterlength, int *err,
+    bool norm, float neighbor_angle_step, float neighbor_radius_step);
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_shared(
+    const char *data, long size, float samplerate, int *filterlength,
+    int *err);
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_shared_advanced(
+    const char *data, long size, float samplerate, int *filterlength, int *err,
+    bool norm, float neighbor_angle_step, float neighbor_radius_step);
+
+/* Aliases of the shared session open functions. */
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_session(const char *filename,
+                                     float samplerate, int *filterlength,
+                                     int *err);
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_shared_session(
+    const char *filename, float samplerate, int *filterlength, int *err);
+MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_session(
+    const char *data, long size, float samplerate, int *filterlength,
+    int *err);
+
+/*
+ * Number of processing results that are currently shared by at least one
+ * handle.  Mainly useful for diagnostics and tests; the value is a snapshot.
+ */
+MYSOFA_EXPORT int mysofa_shared_sessions(void);
+MYSOFA_EXPORT int mysofa_shared_session_count(void);
+
 MYSOFA_EXPORT void mysofa_getfilter_short(struct MYSOFA_EASY *easy, float x, float y, float z,
                             short *IRleft, short *IRright, int *delayLeft,
                             int *delayRight);

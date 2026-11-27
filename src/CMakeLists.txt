@@ -48,6 +48,7 @@ set(libsrc
     hrtf/minphase.c
     hrtf/easy.c
     hrtf/cache.c
+    hrtf/shared.c
     resampler/speex_resampler.c)
 
 set(public-headers
@@ -176,6 +177,7 @@ if(BUILD_TESTS)
     tests/minphase.c
     tests/easy.c
     tests/cache.c
+    tests/shared.c
     tests/json.c
     tests/user_defined_variable.c)
 
@@ -208,6 +210,17 @@ if(BUILD_TESTS)
     NAME multithread
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
     COMMAND multithread)
+
+  add_executable(shared_multithread tests/shared_multithread.c)
+  if(BUILD_STATIC_LIBS)
+    target_link_libraries(shared_multithread mysofa-static pthread)
+  else()
+    target_link_libraries(shared_multithread mysofa-shared pthread m)
+  endif()
+  add_test(
+    NAME shared_multithread
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    COMMAND shared_multithread)
 
   if(UNIX
      AND CODE_COVERAGE

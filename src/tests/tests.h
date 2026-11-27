@@ -33,6 +33,18 @@ void test_minphase();
 
 void test_cache();
 
+void test_shared_reuse();
+
+void test_shared_isolation();
+
+void test_shared_different_source();
+
+void test_shared_independent_queries();
+
+void test_shared_data_reuse();
+
+void test_shared_compat();
+
 void test_easy();
 
 void test_easy_open();

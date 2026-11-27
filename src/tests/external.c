@@ -36,6 +36,24 @@ int main() {
       (NULL == CU_add_test(pSuite, "test of mysofa_minphase", test_minphase)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_cache", test_cache)) ||
       (NULL ==
+       CU_add_test(pSuite, "test of shared session reuse",
+                   test_shared_reuse)) ||
+      (NULL ==
+       CU_add_test(pSuite, "test of shared session isolation",
+                   test_shared_isolation)) ||
+      (NULL ==
+       CU_add_test(pSuite, "test of shared session source isolation",
+                   test_shared_different_source)) ||
+      (NULL ==
+       CU_add_test(pSuite, "test of shared session independent queries",
+                   test_shared_independent_queries)) ||
+      (NULL ==
+       CU_add_test(pSuite, "test of shared session data reuse",
+                   test_shared_data_reuse)) ||
+      (NULL ==
+       CU_add_test(pSuite, "test of shared session compatibility",
+                   test_shared_compat)) ||
+      (NULL ==
        CU_add_test(pSuite, "test of mysofa_easy open", test_easy_open)) ||
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_easy nonorm", test_easy_nonorm)) ||

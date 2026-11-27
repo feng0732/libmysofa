@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -g -DDEBUG -DVDEBUG CMakeFiles/mysofa2json.dir/tests/sofa2json.c.o CMakeFiles/mysofa2json.dir/tests/json.c.o -o mysofa2json  libmysofa.a -lm /usr/lib/x86_64-linux-gnu/libz.so 

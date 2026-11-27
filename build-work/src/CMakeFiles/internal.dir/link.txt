@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -g -DDEBUG -DVDEBUG CMakeFiles/internal.dir/tests/internal.c.o CMakeFiles/internal.dir/tests/tools.c.o CMakeFiles/internal.dir/hrtf/tools.c.o -o internal  -lm /usr/lib/x86_64-linux-gnu/libcunit.so 

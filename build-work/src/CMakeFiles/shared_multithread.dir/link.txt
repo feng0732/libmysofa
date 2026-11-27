@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -g -DDEBUG -DVDEBUG CMakeFiles/shared_multithread.dir/tests/shared_multithread.c.o -o shared_multithread  libmysofa.a -lpthread -lm /usr/lib/x86_64-linux-gnu/libz.so 
