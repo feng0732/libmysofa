@@ -22,6 +22,77 @@ static const float array000[] = {0, 0, 0};
 static const float array001[] = {0, 0, 1};
 static const float array100[] = {1, 0, 0};
 
+/*
+ * Ear ordering of the two receivers in the listener-centered cartesian
+ * coordinate system. The spatial audio query functions (mysofa_getfilter_*)
+ * always map receiver index 0 to the left ear (IRleft/delayLeft) and receiver
+ * index 1 to the right ear (IRright/delayRight), so mysofa_check() enforces
+ * the very same convention.
+ *
+ * In the listener coordinate system the left ear is located on the positive
+ * y-axis and the right ear on the negative y-axis (see AES69).
+ */
+enum receiverLayout {
+  /* receiver 0 is the left ear (y > 0), receiver 1 the right ear (y < 0) */
+  RECEIVER_LAYOUT_LEFT_RIGHT = 0,
+  /* both receivers coincide with the head center; ear identity is degenerate */
+  RECEIVER_LAYOUT_DEGENERATE,
+  /* receiver 0 is the right ear (y < 0), receiver 1 the left ear (y > 0) */
+  RECEIVER_LAYOUT_RIGHT_LEFT,
+  /* receiver positions do not describe an ear pair on the y-axis */
+  RECEIVER_LAYOUT_INVALID
+};
+
+static enum receiverLayout determineReceiverLayout(float y0, float y1) {
+  const float tol = 0.00001f;
+
+  /* receiver 0 marks the left ear: it must sit on the positive y-axis */
+  if (y0 > tol)
+    return RECEIVER_LAYOUT_LEFT_RIGHT;
+
+  /*
+   * Both receivers at the head center (dummy/symbolic receiver positions) do
+   * not contradict the receiver-0-is-left ordering and stay supported.
+   */
+  if (fequals(y0, 0.0f) && fequals(y1, 0.0f))
+    return RECEIVER_LAYOUT_DEGENERATE;
+
+  /* receiver 0 sits on the negative y-axis, i.e. it marks the right ear */
+  if (y0 < -tol)
+    return RECEIVER_LAYOUT_RIGHT_LEFT;
+
+  return RECEIVER_LAYOUT_INVALID;
+}
+
+/*
+ * Old releases of the ARI SOFA API (<= 1.1.0) wrote the receiver positions of
+ * the two ears to swapped sides. These historical files are still accepted for
+ * compatibility. Their filter data itself follows the common ordering (channel
+ * 0 carries the left ear data), hence the binaural playback result is
+ * unchanged.
+ */
+static int isLegacySwappedReceiverFile(struct MYSOFA_HRTF *hrtf) {
+  if (!verifyAttribute(hrtf->attributes, "APIName",
+                       "ARI SOFA API for Matlab/Octave"))
+    return 0;
+
+  const char *version = mysofa_getAttribute(hrtf->attributes, "APIVersion");
+  if (version == NULL)
+    return 0;
+
+  int a, b, c;
+  if (sscanf(version, "%d.%d.%d", &a, &b, &c) != 3)
+    return 0;
+  if (a > 1)
+    return 0;
+  if (a == 1 && b > 1)
+    return 0;
+  if (a == 1 && b == 1 && c > 0)
+    return 0;
+
+  return 1;
+}
+
 MYSOFA_EXPORT int mysofa_check(struct MYSOFA_HRTF *hrtf) {
 
   /* check for valid parameter ranges */
@@ -136,11 +207,13 @@ MYSOFA_EXPORT int mysofa_check(struct MYSOFA_HRTF *hrtf) {
                        "I"))
     return MYSOFA_ONLY_THE_SAME_SAMPLING_RATE_SUPPORTED; // LCOV_EXCL_LINE
 
+  int receiversVaryWithMeasurements = 0;
   if (verifyAttribute(hrtf->ReceiverPosition.attributes, "DIMENSION_LIST",
                       "R,C,I")) {
     // do nothing
   } else if (verifyAttribute(hrtf->ReceiverPosition.attributes,
                              "DIMENSION_LIST", "R,C,M")) {
+    receiversVaryWithMeasurements = 1;
     if (hrtf->ReceiverPosition.elements != hrtf->C * hrtf->R * hrtf->M)
       return MYSOFA_INVALID_RECEIVER_POSITIONS;
 
@@ -170,35 +243,50 @@ MYSOFA_EXPORT int mysofa_check(struct MYSOFA_HRTF *hrtf) {
   if (fabs(hrtf->ReceiverPosition.values[4] +
            hrtf->ReceiverPosition.values[1]) >= 0.02f)
     return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-  if (hrtf->ReceiverPosition.values[1] < 0) {
-    if (!verifyAttribute(hrtf->attributes, "APIName",
-                         "ARI SOFA API for Matlab/Octave"))
+
+  /*
+   * Validate the ear ordering against the convention shared with the spatial
+   * audio queries: receiver index 0 is the left ear and index 1 the right ear.
+   * The receiver positions are constant across measurements for the supported
+   * layouts, so the first measurement is representative. The hrtf structure is
+   * never modified, hence a rejected file is returned unchanged together with a
+   * diagnostic error code.
+   */
+  float receiverY0, receiverY1;
+  if (receiversVaryWithMeasurements) {
+    /* R,C,M layout: the M dimension is stored fastest */
+    receiverY0 = hrtf->ReceiverPosition.values[1];
+    receiverY1 = hrtf->ReceiverPosition.values[hrtf->C * hrtf->M + 1];
+  } else {
+    /* R,C,I layout: the receivers are stored consecutively */
+    receiverY0 = hrtf->ReceiverPosition.values[1];
+    receiverY1 = hrtf->ReceiverPosition.values[4];
+  }
+
+  switch (determineReceiverLayout(receiverY0, receiverY1)) {
+  case RECEIVER_LAYOUT_LEFT_RIGHT:
+  case RECEIVER_LAYOUT_DEGENERATE:
+    /* receiver ordering matches the convention of the query functions */
+    break;
+  case RECEIVER_LAYOUT_RIGHT_LEFT:
+    /*
+     * Old versions of the ARI SOFA API (<= 1.1.0) sometimes wrote the left
+     * and right ears to swapped receiver positions. Keep accepting these
+     * historical files; their filter data is ordered channel 0 = left ear,
+     * channel 1 = right ear just like modern files, so the binaural playback
+     * result remains unchanged.
+     */
+    if (!isLegacySwappedReceiverFile(hrtf))
       return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
 
-    const char *version = mysofa_getAttribute(hrtf->attributes, "APIVersion");
-    if (version == NULL)
-      return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-
-    int a, b, c;
-    int res = sscanf(version, "%d.%d.%d", &a, &b, &c);
-    if (res != 3)
-      return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-    if (a > 1)
-      return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-    if (a == 1 && b > 1)
-      return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-    if (a == 1 && b == 1 && c > 0)
-      return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-
-    if (hrtf->ReceiverPosition.values[1] >= 0)
-      return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
-
-    // old versions of sofaapi sometimes has been used wrongly. Thus, they wrote
-    // left and right ears to different possitions
-    mylog("WARNING: SOFA file is written with wrong receiver positions. %d "
-          "%d.%d.%d %f<>%f\n",
-          res, a, b, c, hrtf->ReceiverPosition.values[1],
-          hrtf->ReceiverPosition.values[4]);
+    mylog("WARNING: SOFA file is written with swapped receiver positions "
+          "(receiver 0 at right ear). Accepted for historical "
+          "compatibility: %f<>%f\n",
+          receiverY0, receiverY1);
+    break;
+  case RECEIVER_LAYOUT_INVALID:
+  default:
+    return MYSOFA_INVALID_RECEIVER_POSITIONS; // LCOV_EXCL_LINE
   }
 
   /* read source positions */

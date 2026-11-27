@@ -17,6 +17,10 @@ void test_nsearch();
 
 void test_check();
 
+void test_check_receiver_layout();
+
+void test_check_receiver_open();
+
 void test_check_data();
 
 void test_lookup();

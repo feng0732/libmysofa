@@ -24,6 +24,10 @@ int main() {
   /* add the tests to the suite */
   /* NOTE - ORDER IS IMPORTANT - MUST TEST fread() AFTER fprintf() */
   if ((NULL == CU_add_test(pSuite, "test of mysofa_check", test_check)) ||
+      (NULL == CU_add_test(pSuite, "test of mysofa_check receiver layout",
+                           test_check_receiver_layout)) ||
+      (NULL == CU_add_test(pSuite, "test of mysofa_check receiver open",
+                           test_check_receiver_open)) ||
       (NULL ==
        CU_add_test(pSuite, "test of mysofa_check_data", test_check_data)) ||
       (NULL == CU_add_test(pSuite, "test of mysofa_lookup", test_lookup)) ||

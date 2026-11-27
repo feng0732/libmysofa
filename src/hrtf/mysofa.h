@@ -194,6 +194,15 @@ MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_data_advanced(
     bool norm, float neighbor_angle_step, float neighbor_radius_step);
 MYSOFA_EXPORT struct MYSOFA_EASY *mysofa_open_cached(const char *filename, float samplerate,
                                        int *filterlength, int *err);
+/*
+ * Binaural filter queries follow the AES69 listener-centered cartesian
+ * coordinate convention: receiver index 0 is the left ear and receiver index 1
+ * is the right ear. Accordingly IRleft/delayLeft are taken from receiver 0 and
+ * IRright/delayRight from receiver 1. mysofa_check() validates SOFA files
+ * against this same ear ordering, except for historical ARI SOFA API files
+ * (<= 1.1.0) whose receiver positions are swapped but whose filter data keeps
+ * the channel 0 = left ear ordering.
+ */
 MYSOFA_EXPORT void mysofa_getfilter_short(struct MYSOFA_EASY *easy, float x, float y, float z,
                             short *IRleft, short *IRright, int *delayLeft,
                             int *delayRight);
